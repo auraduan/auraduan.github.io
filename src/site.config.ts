@@ -58,7 +58,7 @@ export const SITE = {
  */
 export const NAV: NavItem[] = [
   { label: '文章', href: '/posts' },
-  { label: '合集', href: '/collections' },
+  { label: 'Wiki', href: '/wiki' },
   { label: '音乐', href: '/music' },
   { label: '归档', href: '/archive' },
   {

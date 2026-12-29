@@ -1,0 +1,25 @@
+---
+import { title, url, type Note } from '../../lib/wiki';
+interface Props { notes: Note[]; current: string; prefix?: string }
+const { notes, current, prefix = '' } = Astro.props;
+const groups = new Map<string, Note[]>();
+for (const note of notes) {
+  const part = note.id.slice(prefix.length).split('/')[0];
+  if (!groups.has(part)) groups.set(part, []);
+  groups.get(part)!.push(note);
+}
+---
+<ul>
+  {[...groups].map(([name, list]) => {
+    const path = prefix + name;
+    const note = list.find(n => n.id === path);
+    const children = list.filter(n => n !== note);
+    return <li>
+      {note && <a href={url(note.id)} aria-current={current === note.id ? 'page' : undefined}>{title(note)}</a>}
+      {children.length > 0 && <details open={!prefix || current.startsWith(path + '/')}>
+        <summary>{name}</summary>
+        <Astro.self notes={children} current={current} prefix={path + '/'} />
+      </details>}
+    </li>
+  })}
+</ul>

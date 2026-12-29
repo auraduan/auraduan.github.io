@@ -58,7 +58,7 @@ const shortcuts = [
 
     <!-- 空态 / 降级态：提示语 + 快速跳转入口，两态复用同一块 -->
     <div class="search-idle" data-search-idle>
-      <p class="search-idle-hint" data-search-idle-hint>输入关键词，搜索全站文章与专辑。</p>
+      <p class="search-idle-hint" data-search-idle-hint>输入关键词，搜索文章、Wiki、专辑与页面。</p>
       <div class="search-group-label">快速跳转</div>
       {
         shortcuts.map((item) => (
@@ -290,7 +290,8 @@ const shortcuts = [
 </style>
 
 <script data-astro-rerun>
-  // 命令面板逻辑。Astro 的 <script> 是模块脚本（defer），DOM 已就绪。
+  // 视图过渡会重复执行内联脚本，用独立作用域避免重复声明。
+  (() => {
   // 与其它组件解耦的方式：页眉按钮挂 data-search-open，这里统一绑定。
   // data-astro-rerun：视图过渡后面板 DOM 会被替换，脚本需要重新接管。
 
@@ -303,7 +304,7 @@ const shortcuts = [
   const backdrop = overlay?.querySelector('[data-search-backdrop]');
 
   if (overlay && panel && input && resultsEl && idleEl && idleHint && backdrop) {
-    const IDLE_HINT = '输入关键词，搜索全站文章与专辑。';
+    const IDLE_HINT = '输入关键词，搜索文章、Wiki、专辑与页面。';
     const NO_INDEX_HINT =
       '搜索索引尚未生成——本地开发模式没有索引，运行 npm run build && npm run preview 后可用。';
 
@@ -320,6 +321,7 @@ const shortcuts = [
 
     /** 按 URL 前缀分组。与 §7「结果按类型分组」对应。 */
     const groupOf = (url) => {
+      if (url.startsWith('/wiki/')) return 'Wiki';
       if (url.startsWith('/posts/')) return '文章';
       if (url.startsWith('/albums/')) return '专辑';
       return '页面';
@@ -406,7 +408,7 @@ const shortcuts = [
       const query = input.value.trim();
 
       if (!query) {
-        showIdle(IDLE_HINT);
+        showIdle(wikiOnly ? '仅搜索 Wiki 笔记正文与标题。' : IDLE_HINT);
         return;
       }
 
@@ -417,7 +419,7 @@ const shortcuts = [
         return;
       }
 
-      const search = await pf.search(query);
+      const search = await pf.search(query, wikiOnly ? { filters: { section: 'wiki' } } : {});
       if (my !== seq) return;
 
       const items = await Promise.all(search.results.slice(0, 20).map((r) => r.data()));
@@ -439,7 +441,7 @@ const shortcuts = [
       }
 
       // 按 文章 → 专辑 → 页面 分组，组内保持 Pagefind 的相关性排序
-      const order = ['文章', '专辑', '页面'];
+      const order = ['文章', 'Wiki', '专辑', '页面'];
       const grouped = new Map();
       for (const item of items) {
         const g = groupOf(item.url);
@@ -468,8 +470,13 @@ const shortcuts = [
       setActive(0);
     }
 
+    let wikiOnly = false;
     function open(trigger) {
       if (isOpen()) return;
+      wikiOnly = trigger?.hasAttribute('data-wiki-search') ?? false;
+      input.placeholder = wikiOnly ? '搜索知识库…' : '搜索文章、Wiki、专辑…';
+      input.value = '';
+      showIdle(wikiOnly ? '仅搜索 Wiki 笔记正文与标题。' : IDLE_HINT);
       lastTrigger = trigger || document.activeElement;
       if (closeTimer) clearTimeout(closeTimer);
       overlay.hidden = false;
@@ -488,6 +495,8 @@ const shortcuts = [
 
     function close() {
       if (!isOpen()) return;
+      seq++;
+      clearTimeout(debounceTimer);
       overlay.classList.remove('is-open');
       input.setAttribute('aria-expanded', 'false');
       document.documentElement.style.overflow = prevOverflow;
@@ -573,4 +582,5 @@ const shortcuts = [
       }
     });
   }
+  })();
 </script>

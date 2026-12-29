@@ -1,6 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import PageHeader from '../../components/PageHeader.astro';
+import ArticleHeader from '../../components/ArticleHeader.astro';
 import CollectionChapters from '../../components/CollectionChapters.astro';
 import { collectCollections } from '../../lib/content';
 
@@ -19,10 +19,7 @@ const totalChapters = entries.reduce((sum, entry) => sum + entry.chapters.length
   title="合集"
   description="按主题成章的阅读线：一条线从第 1 章读到最后一章。"
 >
-  <PageHeader
-    title="合集"
-    description={`${entries.length} 个合集、${totalChapters} 章。每条线都按顺序排好，从第 1 章读起即可。`}
-  />
+  <ArticleHeader active="collections" summary={`${entries.length} 个合集，共 ${totalChapters} 章`} />
 
   <div class="mx-auto max-w-[980px] px-6 pb-24">
     {

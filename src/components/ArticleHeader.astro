@@ -1,0 +1,33 @@
+---
+import PageHeader from './PageHeader.astro';
+
+interface Props {
+  active: 'posts' | 'collections';
+  summary: string;
+}
+
+const { active, summary } = Astro.props;
+const tabs = [
+  { id: 'posts', label: '全部文章' },
+  { id: 'collections', label: '合集' },
+];
+---
+
+<PageHeader title="文章" />
+<div class="mx-auto mb-8 max-w-[980px] px-6">
+  <nav aria-label="文章浏览" class="flex items-baseline gap-6 border-b border-line">
+    {tabs.map(({ id, label }) => (
+      <a
+        href={`/${id}`}
+        aria-current={active === id ? 'page' : undefined}
+        class:list={[
+          '-mb-px border-b-2 pb-3 text-small transition-colors',
+          active === id ? 'border-ink font-semibold text-ink' : 'border-transparent text-ink-muted hover:text-ink',
+        ]}
+      >
+        {label}
+      </a>
+    ))}
+    <span class="ml-auto text-caption tabular-nums text-ink-muted">{summary}</span>
+  </nav>
+</div>

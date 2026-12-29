@@ -36,7 +36,7 @@ const posts = defineCollection({
       /** 标签：多值、灵活 */
       tags: z.array(z.string()).default([]),
       /** 封面图：放文章同目录。不填则列表卡片自动收拢成纯文字 */
-      cover: image().optional(),
+      cover: image().nullish().transform((value) => value ?? undefined),
       /**
        * 封面比例。auto（默认）会按图片真实尺寸自动归到最接近的标准比例，
        * 直接丢图进来就行，不用手填。矩形标准取 16:9 —— 它是文章封面的
@@ -248,4 +248,13 @@ const collectionsIndex = defineCollection({
   }),
 });
 
-export const collections = { posts, albums, artists, collections: collectionsIndex };
+const wiki = defineCollection({
+  loader: glob({
+    base: './src/content/wiki',
+    pattern: '**/*.md',
+    generateId: ({ entry }) => entry.replaceAll('\\', '/').replace(/\.md$/i, ''),
+  }),
+  schema: z.object({ title: z.string().optional(), description: z.string().optional() }),
+});
+
+export const collections = { wiki, posts, albums, artists, collections: collectionsIndex };

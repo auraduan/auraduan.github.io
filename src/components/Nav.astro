@@ -13,7 +13,8 @@ interface Props {
 
 const { overHero = false } = Astro.props;
 const path = Astro.url.pathname;
-const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
+const matches = (href: string) => path === href || path.startsWith(href + '/');
+const isActive = (href: string) => matches(href) || (href === '/posts' && matches('/collections'));
 ---
 
 <header
@@ -126,7 +127,7 @@ const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWit
           class="nav-toggle -mr-3 cursor-pointer list-none px-3 py-2 text-small transition-colors"
           aria-label="打开菜单">菜单</summary
         >
-          <!-- max-height + 滚动：现在只有 5 项不会触发，
+          <!-- max-height + 滚动：现在只有 6 项不会触发，
                但以后往导航里加工具链接时不至于把面板顶出屏幕 -->
           <ul
             class="nav-panel absolute right-0 top-full mt-3 max-h-[70svh] min-w-[200px] overflow-y-auto overscroll-contain rounded-card-sm border border-line p-2"
@@ -135,7 +136,7 @@ const isActive = (href: string) => (href === '/' ? path === '/' : path.startsWit
           {
             NAV.map((item) => (
               <li>
-                <a href={item.href} class="block rounded-md px-3 py-2 text-small text-ink">
+                <a href={item.href} aria-current={isActive(item.href) ? 'page' : undefined} class="block rounded-md px-3 py-2 text-small text-ink">
                   {item.label}
                 </a>
               </li>

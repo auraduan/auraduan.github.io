@@ -1,0 +1,81 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Tree from '../../components/wiki/Tree.astro';
+import Toc from '../../components/Toc.astro';
+import ImageZoom from '../../components/ImageZoom.astro';
+import { wikiIndex, folder, title, url } from '../../lib/wiki';
+import '../../styles/wiki.css';
+import katex from 'katex/dist/katex.min.css?url';
+
+export async function getStaticPaths() {
+  return (await wikiIndex()).map(props => ({
+    params: { slug: props.entry.id === '导读' ? undefined : props.entry.id }, props,
+  }));
+}
+const { entry, notes, related, backlinks } = Astro.props;
+const { Content, headings } = await render(entry);
+const toc = headings.filter(h => h.depth <= 3);
+const parent = folder(entry.id);
+const context = [...related, ...notes.filter(n => n.id !== entry.id && folder(n.id) === parent && !related.some(r => r.id === n.id))].slice(0, 6);
+---
+<BaseLayout title={title(entry) + ' · Wiki'} description={entry.data.description || title(entry)}>
+  <link slot="head" rel="stylesheet" href={katex} />
+  <div class="wiki-shell">
+    <aside class="wiki-left" data-pagefind-ignore>
+      <button class="wiki-search" data-search-open data-wiki-search>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        搜索知识库
+      </button>
+      <details class="wiki-panel" open>
+        <summary>知识库目录</summary>
+        <nav aria-label="知识库目录" class="wiki-tree"><Tree notes={notes} current={entry.id} /></nav>
+      </details>
+    </aside>
+    <article class="wiki-note" data-pagefind-filter="section:wiki">
+      <nav class="wiki-crumbs" aria-label="面包屑" data-pagefind-ignore>
+        <a href="/wiki/">Wiki</a>
+        {parent && parent.split('/').map(part => <span>{part}</span>)}
+        <span aria-current="page">{title(entry)}</span>
+      </nav>
+      <h1 class="text-h1 text-ink" data-pagefind-meta="title">{title(entry)}</h1>
+      <div class="prose-article"><Content /></div>
+      <section class="wiki-back" data-pagefind-ignore>
+        <h2>反向链接 <span>{backlinks.length}</span></h2>
+        {backlinks.length ? backlinks.map(n => <a href={url(n.id)}>{title(n)} <small>{folder(n.id)}</small></a>) : <p>暂无其他笔记引用本页。</p>}
+      </section>
+    </article>
+    <aside class="wiki-right" data-pagefind-ignore>
+      <details class="wiki-panel" open>
+        <summary>本页目录与相关知识</summary>
+        <div>
+          {toc.length > 0 && <Toc headings={toc} />}
+          {context.length > 0 && <section>
+            <h2>相关知识</h2>
+            {context.map(n => <a href={url(n.id)}>
+              {title(n)}{notes.some(other => other.id !== n.id && title(other) === title(n)) && <small> · {folder(n.id)}</small>}
+            </a>)}
+          </section>}
+        </div>
+      </details>
+    </aside>
+  </div>
+  <ImageZoom />
+</BaseLayout>
+
+<script>
+  import '../../lib/wiki-charts';
+</script>
+
+<script is:inline data-astro-rerun>
+  (() => {
+    for (const [side, width] of [['left', 981], ['right', 1151]]) {
+      const panel = document.querySelector('.wiki-' + side + ' .wiki-panel');
+      const media = matchMedia('(min-width: ' + width + 'px)');
+      const update = () => { panel.open = media.matches; };
+      update();
+      media.addEventListener('change', update);
+      document.addEventListener('astro:before-swap', () => media.removeEventListener('change', update), { once: true });
+    }
+  })();
+</script>

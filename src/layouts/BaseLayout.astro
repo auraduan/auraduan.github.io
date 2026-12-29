@@ -126,6 +126,15 @@ const ogAlt = imageAlt ?? pageTitle;
         } catch (e) {
           document.documentElement.classList.add('light');
         }
+
+        // 客户端导航会替换根元素属性，在换页前把当前主题带到新文档。
+        document.addEventListener('astro:before-swap', ({ newDocument }) => {
+          const dark = document.documentElement.classList.contains('dark');
+          newDocument.documentElement.classList.add(dark ? 'dark' : 'light');
+          newDocument.getElementById('favicon-link')?.setAttribute(
+            'href', dark ? '/favicon-dark.svg' : '/favicon.svg'
+          );
+        });
       })();
     </script>
 

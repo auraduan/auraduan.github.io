@@ -41,6 +41,7 @@ interface MdNode {
 
 function walk(node: MdNode): void {
   if (!node || typeof node !== 'object') return;
+  if ((node as { data?: { hName?: string } }).data?.hName === 'pre') return;
 
   if (node.type === 'text' && typeof node.value === 'string') {
     node.value = node.value
