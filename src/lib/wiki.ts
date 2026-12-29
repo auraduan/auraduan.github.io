@@ -3,9 +3,21 @@ import { posix } from 'node:path';
 import { existsSync } from 'node:fs';
 
 export type Note = CollectionEntry<'wiki'>;
-export const url = (id: string) => id === '导读' ? '/wiki/' : '/wiki/' + id.split('/').map(encodeURIComponent).join('/') + '/';
+export const url = (id: string) => '/wiki/' + id.split('/').map(encodeURIComponent).join('/') + '/';
 export const folder = (id: string) => id.split('/').slice(0, -1).join('/');
 export const title = (n: Note) => n.data.title || posix.basename(n.id);
+const dateFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' });
+export const wikiDate = (date: Date) => dateFormat.format(date);
+export const byUpdate = (a: Note, b: Note) =>
+  (b.data.updatedAt?.getTime() ?? 0) - (a.data.updatedAt?.getTime() ?? 0) || a.id.localeCompare(b.id, 'zh-CN');
+
+// 仅更换显示名称，原始路径仍用于链接、授权及同步。
+export function displayFolder(path: string) {
+  return path.replace(/^05 (?=控制工程)/, '03 ').replace(/^06 (?=计算机)/, '04 ')
+    .replace(/^03 (?=电子与硬件)/, '05 ').replace(/^04 (?=建模与案例)/, '06 ')
+    .replace('汽车与智能驾驶', '汽车与自动驾驶')
+    .replace('Automotive Technology & Intelligent Driving', 'Automotive Technology & Autonomous Driving');
+}
 const normalize = (s: string) => s.normalize('NFC').replaceAll('\u2009', '').toLowerCase();
 
 function resolve(notes: Note[], from: Note, raw: string) {
@@ -29,7 +41,8 @@ function resolve(notes: Note[], from: Note, raw: string) {
 }
 
 export async function wikiIndex() {
-  const notes = (await getCollection('wiki')).sort((a,b) => Number(b.id === '导读') - Number(a.id === '导读') || a.id.localeCompare(b.id, 'zh-CN', { numeric: true }));
+  if (!existsSync('src/content/wiki')) return [];
+  const notes = (await getCollection('wiki')).sort((a,b) => displayFolder(a.id).localeCompare(displayFolder(b.id), 'zh-CN', { numeric: true }));
   const incoming = new Map(notes.map(n => [n.id, new Set<Note>()]));
   const pages = notes.map(note => {
     const related = new Set<Note>();

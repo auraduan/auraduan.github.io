@@ -1,5 +1,6 @@
 import { defineCollection, z } from 'astro:content';
 import { glob } from 'astro/loaders';
+import { existsSync } from 'node:fs';
 
 /**
  * 内容模型 —— 与 docs/需求方案.md §4 一一对应。
@@ -248,13 +249,14 @@ const collectionsIndex = defineCollection({
   }),
 });
 
+const wikiBase = './src/content/wiki';
 const wiki = defineCollection({
-  loader: glob({
-    base: './src/content/wiki',
+  loader: !existsSync(wikiBase) ? async () => [] : glob({
+    base: wikiBase,
     pattern: '**/*.md',
     generateId: ({ entry }) => entry.replaceAll('\\', '/').replace(/\.md$/i, ''),
   }),
-  schema: z.object({ title: z.string().optional(), description: z.string().optional() }),
+  schema: z.object({ title: z.string().optional(), description: z.string().optional(), updatedAt: z.coerce.date().optional() }),
 });
 
 export const collections = { wiki, posts, albums, artists, collections: collectionsIndex };

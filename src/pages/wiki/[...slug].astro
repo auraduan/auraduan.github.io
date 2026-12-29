@@ -1,16 +1,18 @@
 ---
 import { render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import Tree from '../../components/wiki/Tree.astro';
+import Directory from '../../components/wiki/Directory.astro';
+import LinkPreview from '../../components/wiki/LinkPreview.astro';
+import { readingTime } from '../../lib/content';
 import Toc from '../../components/Toc.astro';
 import ImageZoom from '../../components/ImageZoom.astro';
-import { wikiIndex, folder, title, url } from '../../lib/wiki';
+import { displayFolder, wikiDate, wikiIndex, folder, title, url } from '../../lib/wiki';
 import '../../styles/wiki.css';
 import katex from 'katex/dist/katex.min.css?url';
 
 export async function getStaticPaths() {
   return (await wikiIndex()).map(props => ({
-    params: { slug: props.entry.id === '导读' ? undefined : props.entry.id }, props,
+    params: { slug: props.entry.id }, props,
   }));
 }
 const { entry, notes, related, backlinks } = Astro.props;
@@ -29,20 +31,24 @@ const context = [...related, ...notes.filter(n => n.id !== entry.id && folder(n.
       </button>
       <details class="wiki-panel" open>
         <summary>知识库目录</summary>
-        <nav aria-label="知识库目录" class="wiki-tree"><Tree notes={notes} current={entry.id} /></nav>
+        <Directory notes={notes} current={entry.id} />
       </details>
     </aside>
     <article class="wiki-note" data-pagefind-filter="section:wiki">
       <nav class="wiki-crumbs" aria-label="面包屑" data-pagefind-ignore>
         <a href="/wiki/">Wiki</a>
-        {parent && parent.split('/').map(part => <span>{part}</span>)}
+        {parent && displayFolder(parent).split('/').map(part => <span>{part}</span>)}
         <span aria-current="page">{title(entry)}</span>
       </nav>
-      <h1 class="text-h1 text-ink" data-pagefind-meta="title">{title(entry)}</h1>
+      <h1 class="text-h1 text-ink" style="margin-bottom: 12px" data-pagefind-meta="title">{title(entry)}</h1>
+      <p class="mb-8 text-caption text-ink-muted" data-pagefind-ignore>
+        {entry.data.updatedAt && <><time datetime={entry.data.updatedAt.toISOString()}>更新于 {wikiDate(entry.data.updatedAt)}</time> · </>}
+        预计阅读 {readingTime(entry.body)} 分钟
+      </p>
       <div class="prose-article"><Content /></div>
       <section class="wiki-back" data-pagefind-ignore>
         <h2>反向链接 <span>{backlinks.length}</span></h2>
-        {backlinks.length ? backlinks.map(n => <a href={url(n.id)}>{title(n)} <small>{folder(n.id)}</small></a>) : <p>暂无其他笔记引用本页。</p>}
+        {backlinks.length ? backlinks.map(n => <a href={url(n.id)}>{title(n)} <small>{displayFolder(folder(n.id))}</small></a>) : <p>暂无其他笔记引用本页。</p>}
       </section>
     </article>
     <aside class="wiki-right" data-pagefind-ignore>
@@ -53,13 +59,14 @@ const context = [...related, ...notes.filter(n => n.id !== entry.id && folder(n.
           {context.length > 0 && <section>
             <h2>相关知识</h2>
             {context.map(n => <a href={url(n.id)}>
-              {title(n)}{notes.some(other => other.id !== n.id && title(other) === title(n)) && <small> · {folder(n.id)}</small>}
+              {title(n)}{notes.some(other => other.id !== n.id && title(other) === title(n)) && <small> · {displayFolder(folder(n.id))}</small>}
             </a>)}
           </section>}
         </div>
       </details>
     </aside>
   </div>
+  <LinkPreview related={related} />
   <ImageZoom />
 </BaseLayout>
 
@@ -72,7 +79,23 @@ const context = [...related, ...notes.filter(n => n.id !== entry.id && folder(n.
     for (const [side, width] of [['left', 981], ['right', 1151]]) {
       const panel = document.querySelector('.wiki-' + side + ' .wiki-panel');
       const media = matchMedia('(min-width: ' + width + 'px)');
-      const update = () => { panel.open = media.matches; };
+      // 只滚动目录自身，让较靠后的当前笔记也能在展开时直接看到。
+      function revealCurrent() {
+        if (side !== 'left' || !panel.open) return;
+        const tree = panel.querySelector('.wiki-tree');
+        const active = tree?.querySelector('a[aria-current]');
+        if (!active) return;
+        const box = media.matches ? panel.parentElement : tree;
+        const offset = active.getBoundingClientRect().top - box.getBoundingClientRect().top;
+        if (offset < 0 || offset + active.offsetHeight > box.clientHeight) {
+          box.scrollTop += offset - box.clientHeight * 0.6;
+        }
+      }
+      panel.addEventListener('toggle', revealCurrent);
+      const update = () => {
+        panel.open = media.matches;
+        requestAnimationFrame(revealCurrent);
+      };
       update();
       media.addEventListener('change', update);
       document.addEventListener('astro:before-swap', () => media.removeEventListener('change', update), { once: true });

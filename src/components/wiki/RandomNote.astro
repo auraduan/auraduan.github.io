@@ -1,0 +1,14 @@
+---
+import { url, type Note } from '../../lib/wiki';
+interface Props { notes: Note[] }
+const { notes } = Astro.props;
+---
+{notes.length > 0 && <button type="button" class="text-small text-accent cursor-pointer hover:underline" data-random-wiki={JSON.stringify(notes.map(n => url(n.id)))}>随机笔记 ↗</button>}
+<script is:inline data-astro-rerun>
+  (() => {
+    const button = document.querySelector('[data-random-wiki]');
+    if (!button) return;
+    const urls = JSON.parse(button.dataset.randomWiki);
+    button.addEventListener('click', () => location.assign(urls[Math.floor(Math.random() * urls.length)]));
+  })();
+</script>

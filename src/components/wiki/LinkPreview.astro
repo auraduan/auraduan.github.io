@@ -1,0 +1,68 @@
+---
+import { title, url, type Note } from '../../lib/wiki';
+interface Props { related: Note[] }
+const { related } = Astro.props;
+const previews = related.map(n => {
+  const text = (n.data.description || n.body || '')
+    .replace(/^```[\s\S]*?^```.*$/gm, '')
+    .replace(/!\[\[.*?\]\]/g, '')
+    .replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, '$1')
+    .replace(/!?\[([^\]]*)\]\([^)]+\)/g, '$1')
+    .replace(/^#+ .*$/gm, '').replace(/^>\s*\[![^\]]+\][+-]?[^\n]*/gm, '')
+    .trim().split(/\r?\n\s*\r?\n/)[0].replace(/[*_`>]/g, '').replace(/\s+/g, ' ').trim();
+  return [url(n.id), {title: title(n), excerpt: text.slice(0, 120) + (text.length > 120 ? '…' : '')}];
+});
+---
+<div id="wiki-preview" role="tooltip" hidden data-pagefind-ignore data-previews={JSON.stringify(previews)}>
+  <strong></strong><p></p>
+</div>
+<style>
+  #wiki-preview { position:fixed; z-index:60; width:min(320px, calc(100vw - 24px)); padding:16px 18px;
+    background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:12px;
+    box-shadow:0 8px 32px #0002; overflow-wrap:anywhere; font-size:14px; }
+  #wiki-preview p { margin-top:6px; color:var(--ink-muted); line-height:1.65; }
+</style>
+<script is:inline data-astro-rerun>
+  (() => {
+    const tip = document.querySelector('#wiki-preview');
+    if (!tip) return;
+    const previews = new Map(JSON.parse(tip.dataset.previews));
+    const controller = new AbortController();
+    const options = {signal:controller.signal};
+    let timer, active;
+    function hide() {
+      clearTimeout(timer);
+      tip.hidden = true;
+      active?.removeAttribute('aria-describedby');
+      active = null;
+    }
+    function show(link, item) {
+      hide();
+      active = link;
+      timer = setTimeout(() => {
+        tip.querySelector('strong').textContent = item.title;
+        tip.querySelector('p').textContent = item.excerpt;
+        tip.hidden = false;
+        link.setAttribute('aria-describedby',tip.id);
+        const rect = link.getBoundingClientRect();
+        tip.style.left = Math.max(12,Math.min(rect.left,innerWidth-tip.offsetWidth-12)) + 'px';
+        tip.style.top = Math.max(8,rect.bottom+tip.offsetHeight+16 < innerHeight ? rect.bottom+6 : rect.top-tip.offsetHeight-6) + 'px';
+      }, 220);
+    }
+    const leave = () => { clearTimeout(timer); timer = setTimeout(hide,150); };
+    for (const link of document.querySelectorAll('.wiki-note .prose-article a[href]')) {
+      const item = previews.get(link.pathname);
+      if (!item) continue;
+      link.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(link,item); });
+      link.addEventListener('pointerleave',leave);
+      link.addEventListener('focus',() => { if (link.matches(':focus-visible')) show(link,item); });
+      link.addEventListener('blur',hide);
+    }
+    tip.addEventListener('pointerenter',() => clearTimeout(timer));
+    tip.addEventListener('pointerleave',hide);
+    window.addEventListener('scroll',hide,options);
+    window.addEventListener('resize',hide,options);
+    document.addEventListener('keydown',e => { if (e.key === 'Escape') hide(); },options);
+    document.addEventListener('astro:before-swap',() => { hide(); controller.abort(); },{once:true});
+  })();
+</script>

@@ -49,7 +49,7 @@ const {
 const DEFAULT_OG = { path: '/og-default.png', width: 1200, height: 630 };
 
 const pageTitle = title ? `${title} · ${SITE.title}` : `${SITE.title} · ${SITE.subtitle}`;
-const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const canonical = new URL(Astro.url.pathname === '/404/' ? '/404.html' : Astro.url.pathname, Astro.site).href;
 
 const ogPath = image ?? DEFAULT_OG.path;
 const ogImage = new URL(ogPath, Astro.site).href;

@@ -1,0 +1,18 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import NoteList from '../../components/wiki/NoteList.astro';
+import RandomNote from '../../components/wiki/RandomNote.astro';
+import { byUpdate, wikiIndex } from '../../lib/wiki';
+const notes = (await wikiIndex()).map(p => p.entry).sort(byUpdate);
+---
+<BaseLayout title="全部笔记 · Wiki" description="按更新时间浏览公开笔记。">
+  <article class="mx-auto max-w-[780px] px-6 pt-16 pb-24" data-pagefind-ignore>
+    <a class="text-small text-accent hover:underline" href="/wiki/">← Wiki 首页</a>
+    <h1 class="mt-6 text-h1">全部笔记</h1>
+    <div class="mt-6 mb-5 flex justify-between border-b border-line pb-5">
+      <p class="text-small text-ink-muted">共 {notes.length} 篇 · 按更新时间</p>
+      <RandomNote notes={notes} />
+    </div>
+    {notes.length ? <NoteList notes={notes} /> : <p class="text-ink-muted">暂无公开笔记。</p>}
+  </article>
+</BaseLayout>

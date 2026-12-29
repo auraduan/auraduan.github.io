@@ -4,9 +4,13 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "wiki:dry-run": "node scripts/wiki.mjs preview",
+    "wiki:check": "node scripts/wiki.mjs check",
+    "wiki:sync": "node scripts/wiki.mjs sync",
+    "wiki:test": "node --test scripts/wiki.test.mjs",
     "dev": "astro dev",
     "start": "astro dev",
-    "prebuild": "node scripts/extract-album-colors.mjs",
+    "prebuild": "node scripts/wiki.mjs verify && node scripts/extract-album-colors.mjs",
     "build": "astro build && node scripts/prune-fonts.mjs && pagefind --site dist",
     "preview": "astro preview",
     "astro": "astro"

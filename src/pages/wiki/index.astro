@@ -1,0 +1,128 @@
+---
+import { existsSync, readFileSync } from 'node:fs';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Directory from '../../components/wiki/Directory.astro';
+import NoteList from '../../components/wiki/NoteList.astro';
+import RandomNote from '../../components/wiki/RandomNote.astro';
+import { displayFolder, wikiIndex, byUpdate, folder } from '../../lib/wiki';
+import '../../styles/wiki.css';
+
+const pages = await wikiIndex();
+const notes = pages.map(page => page.entry);
+// 目录快照仅在本机开发模式下展示，不参与静态构建及发布授权。
+const snapshot: Record<string, string[]> = import.meta.env.DEV && existsSync('wiki-outline.local.json')
+  ? JSON.parse(readFileSync('wiki-outline.local.json', 'utf8')) : {};
+const outline = Object.fromEntries(Object.entries(snapshot)
+  .filter(([name]) => !name.includes('随笔'))
+  .map(([name, dirs]) => [name, dirs.filter(dir => !dir.includes('随笔'))] as const));
+const groups = [...new Set([...Object.keys(outline), ...notes.map(n => folder(n.id).split('/')[0])])].map(name => {
+  const members = notes.filter(n => folder(n.id).split('/')[0] === name);
+  const paths = new Set(members.map(n => folder(n.id)));
+  for (const sub of outline[name] || []) paths.add(name + '/' + sub);
+  return { name, members, paths: [...paths].sort((a,b) => a.localeCompare(b,'zh-CN',{numeric:true})) };
+}).sort((a,b) => displayFolder(a.name).localeCompare(displayFolder(b.name),'zh-CN',{numeric:true}));
+
+const recent = [...notes].sort(byUpdate).slice(0,5);
+const folders = Object.entries(outline).flatMap(([name, subs]) => [name, ...subs.map(sub => name + '/' + sub)]);
+const topics = groups.map(group => ({ ...group, paths: group.paths.filter(p => p !== group.name) })).filter(g => g.paths.length > 0);
+const stats = [
+  { label: '公开笔记', count: notes.length },
+  { label: '学科', count: groups.filter(group => group.name).length },
+  { label: '子目录', count: groups.reduce((n, group) => n + group.paths.filter(dir => dir !== group.name).length, 0) },
+  { label: '知识链接', count: pages.reduce((sum,page) => sum + page.related.length,0) },
+];
+---
+<BaseLayout title="Wiki" description="从数学基础到工程实践，记录学习中的概念、推导与应用。">
+  <div class:list={['wiki-shell', 'wiki-home', !groups.length && 'wiki-empty']}>
+    {groups.length > 0 && <aside class="wiki-left" data-pagefind-ignore>
+      {notes.length > 0 && <button data-search-open data-wiki-search class="wiki-search">搜索知识库</button>}
+      <details class="home-menu" open>
+        <summary>知识库目录</summary>
+        <Directory notes={notes} folders={folders} />
+      </details>
+    </aside>}
+    <article class="wiki-note">
+      <h1 class="text-h1">Wiki</h1>
+      <p class="text-h3">从数学基础到工程实践</p>
+      <p class="intro">这里是我的学习笔记。我把常用的概念、公式推导和工程案例整理在一起，方便随时回顾，也便于沿着一个问题找到相关的知识。</p>
+      <dl class="stats" aria-label="知识库概览" data-pagefind-ignore>
+        {stats.map(({ label, count }) => (
+          <div>
+            <dt>{label}</dt>
+            <dd>{count.toLocaleString('zh-CN')}</dd>
+          </div>
+        ))}
+      </dl>
+      <div class="mb-7 flex items-center justify-between">
+        <a class="text-small text-accent hover:underline" href="/wiki/all/">全部笔记 →</a>
+        <RandomNote notes={notes} />
+      </div>
+      {recent.length > 0 && <section aria-labelledby="recent-title" data-pagefind-ignore>
+        <h2 id="recent-title" class="text-h3 mb-3">最近更新</h2>
+        <NoteList notes={recent} />
+      </section>}
+      {!recent.length && topics.length > 0 && <section aria-labelledby="topics-title">
+        <h2 id="topics-title" class="text-h3 mb-3">探索主题</h2>
+        {topics.map(({name, paths}) => (
+          <button class="entry" data-subject={name}>
+            <span>{displayFolder(name).replace(/^\d+ /, '').split(/ (?=[A-Za-z])/)[0]}
+              <small>{paths.slice(0,3).map(path => displayFolder(path).slice(name.length+1).replace(/^\d+ /, '').split(/ (?=[A-Za-z])/)[0]).join(' · ')}</small>
+            </span>
+            <span class="text-small text-ink-muted">{paths.length} 个主题 ↗</span>
+          </button>
+        ))}
+      </section>}
+    </article>
+  </div>
+</BaseLayout>
+<style>
+  .wiki-home:not(.wiki-empty) { grid-template-columns: minmax(220px, 258px) minmax(0, 680px); justify-content: start; gap: clamp(40px, 6vw, 92px); }
+  .home-menu > summary { font-size: 13px; margin-bottom: 12px; }
+  .wiki-home .wiki-left { grid-row: auto; }
+  .entry { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; text-align: left; padding: 17px 0; border-bottom: 1px solid var(--line); font-weight: 500; }
+  .entry:hover { color: var(--accent); }
+  .entry small, .entry time { color: var(--ink-muted); font-size: 13px; font-weight: 400; }
+  .entry small { display: block; margin-top: 5px; }
+  .entry > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .intro { margin-top: 20px; line-height: 1.9; color: var(--ink-muted); }
+  .stats {
+    display: grid; grid-template-columns: repeat(4, 1fr); margin: 36px 0;
+    padding: 28px 0; border-block: 1px solid var(--line);
+  }
+  .stats div { display: flex; flex-direction: column-reverse; gap: 10px; align-items: center; }
+  .stats div + div { border-left: 1px solid var(--line); }
+  .stats dt { font-size: 14px; color: var(--ink-muted); }
+  .stats dd { font-size: clamp(28px, 4vw, 40px); line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+  @media (min-width: 981px) {
+    .home-menu > summary { list-style: none; }
+    .home-menu > summary::-webkit-details-marker { display: none; }
+  }
+  @media (max-width: 980px) {
+    .wiki-home:not(.wiki-empty) { gap: 14px; }
+    .home-menu { border-bottom: 1px solid var(--line); }
+    .stats dt { font-size: 12px; }
+    .stats { margin: 24px 0; padding: 20px 0; }
+  }
+</style>
+<script is:inline data-astro-rerun>
+  (() => {
+    const menu = document.querySelector('.home-menu');
+    if (!menu) return;
+    const desktop = matchMedia('(min-width: 981px)');
+    const update = () => { menu.open = desktop.matches; };
+    update();
+    document.querySelectorAll('[data-subject]').forEach(button => {
+      button.addEventListener('click', () => {
+        const branch = [...menu.querySelectorAll('.subject')].find(dir => dir.dataset.folder === button.dataset.subject);
+        if (!branch) return;
+        menu.open = true;
+        branch.open = true;
+        const label = branch.querySelector('summary');
+        label.focus({ preventScroll: true });
+        label.scrollIntoView({ block: 'center' });
+      });
+    });
+    desktop.addEventListener('change', update);
+    document.addEventListener('astro:before-swap', () => desktop.removeEventListener('change', update), {once:true});
+  })();
+</script>

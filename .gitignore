@@ -76,3 +76,7 @@ ehthumbs.db
 # 如果希望把项目记忆也纳入版本管理，删掉下面这行即可。
 # ──────────────────────────────────────────────
 .workbuddy/
+
+/wiki.local.json
+/.wiki-stage-*/
+/wiki-outline.local.json

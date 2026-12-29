@@ -1,0 +1,43 @@
+---
+import Tree from './Tree.astro';
+import type { Note } from '../../lib/wiki';
+interface Props { notes: Note[]; current?: string; folders?: string[] }
+const { notes, current = '', folders } = Astro.props;
+---
+<nav class="wiki-tree" aria-label="学科目录">
+  <button type="button" data-collapse title="全部折叠" aria-label="全部折叠">
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+      <path d="M5 3l5 5 5-5M5 17l5-5 5 5"/>
+    </svg>
+  </button>
+  <Tree notes={notes} current={current} folders={folders} />
+</nav>
+<script is:inline data-astro-rerun>
+  (() => {
+    const tree = document.querySelector('.wiki-tree');
+    if (!tree) return;
+    const key = 'wiki:expanded:v1';
+    const dirs = [...tree.querySelectorAll('details[data-folder]')];
+    const button = tree.querySelector('[data-collapse]');
+    let saved = new Set();
+    try { saved = new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch {}
+    const save = () => {
+      const open = dirs.filter(d => d.open).map(d => d.dataset.folder);
+      button.disabled = !open.length;
+      try { localStorage.setItem(key, JSON.stringify(open)); } catch {}
+    };
+    for (const dir of dirs) {
+      if (saved.has(dir.dataset.folder)) dir.open = true;
+      dir.addEventListener('toggle', save);
+    }
+    button.disabled = !dirs.some(d => d.open);
+    button.addEventListener('click', () => {
+      for (const dir of dirs) dir.open = false;
+      save();
+    });
+  })();
+</script>
+<style>
+  [data-collapse] { display: grid; place-items: center; position: absolute; right: 0; top: -4px; width: 28px; height: 28px; }
+  [data-collapse]:disabled { opacity: .45; cursor: default; }
+</style>

@@ -1,0 +1,22 @@
+---
+import { displayFolder, folder, title, url, wikiDate, type Note } from '../../lib/wiki';
+interface Props { notes: Note[] }
+const {notes} = Astro.props;
+---
+<ol>
+  {notes.map(note => (
+    <li>
+      <a class="entry" href={url(note.id)}>
+        <span>{title(note)}<small>{displayFolder(folder(note.id)).replaceAll('/', ' / ')}</small></span>
+        {note.data.updatedAt && <time datetime={note.data.updatedAt.toISOString()}>{wikiDate(note.data.updatedAt)}</time>}
+      </a>
+    </li>
+  ))}
+</ol>
+<style>
+  .entry { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:17px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; font-weight:500; }
+  .entry:hover { color:var(--accent); }
+  small, time { color:var(--ink-muted); font-size:13px; font-weight:400; }
+  small { display:block; margin-top:5px; }
+  time { white-space:nowrap; font-variant-numeric:tabular-nums; }
+</style>

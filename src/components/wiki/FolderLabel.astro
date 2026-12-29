@@ -1,0 +1,8 @@
+---
+interface Props { name: string }
+const { name } = Astro.props;
+const parts = name.match(/^(?:(\d+(?:\.\d+)*)\s+)?([\u3400-\u9fff].*?)\s+([A-Za-z].*)$/u);
+---
+<span class="wiki-folder" title={name}>
+  {parts ? <>{parts[1] && <span class="wiki-number">{parts[1]}</span>}{parts[2]}<small lang="en">{parts[3]}</small></> : name}
+</span>
